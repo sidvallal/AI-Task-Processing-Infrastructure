@@ -12,7 +12,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/YOUR_GITHUB_ORG/ai-task-platform-infra.git
+    repoURL: https://github.com/sidvallal/AI-Task-Processing-Infrastructure.git
     targetRevision: main
     path: k8s
   destination:
