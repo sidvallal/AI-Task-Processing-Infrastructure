@@ -1,0 +1,25 @@
+---
+# Redis Service
+# Provides internal DNS for Redis deployment
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-service
+  namespace: ai-task-platform
+  labels:
+    app: ai-task-platform
+    component: redis
+    tier: cache
+  annotations:
+    description: "Redis internal service"
+spec:
+  type: ClusterIP
+  selector:
+    app: ai-task-platform
+    component: redis
+  ports:
+  - name: redis
+    port: 6379
+    targetPort: 6379
+    protocol: TCP
+  sessionAffinity: None

@@ -1,0 +1,12 @@
+---
+# Kubernetes Namespace for AI Task Processing Platform
+# This namespace isolates all application resources
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ai-task-platform
+  labels:
+    app: ai-task-platform
+    environment: production
+  annotations:
+    description: "AI Task Processing Platform namespace"

@@ -1,0 +1,168 @@
+---
+# Worker Deployment
+# Python background task processor
+# Scaled to process queue items concurrently
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+  namespace: ai-task-platform
+  labels:
+    app: ai-task-platform
+    component: worker
+    tier: worker
+spec:
+  # Multiple replicas for concurrent task processing
+  replicas: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: ai-task-platform
+      component: worker
+  template:
+    metadata:
+      labels:
+        app: ai-task-platform
+        component: worker
+        tier: worker
+      annotations:
+        description: "Python background task processor"
+    spec:
+      # Pod Security Context
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      
+      containers:
+      - name: worker
+        # Update with your Docker registry
+        image: your-dockerhub/worker:latest
+        imagePullPolicy: Always
+        
+        # Environment Variables from ConfigMap and Secrets
+        env:
+        # From ConfigMap
+        - name: REDIS_HOST
+          valueFrom:
+            configMapKeyRef:
+              name: app-config
+              key: REDIS_HOST
+        - name: REDIS_PORT
+          valueFrom:
+            configMapKeyRef:
+              name: app-config
+              key: REDIS_PORT
+        - name: REDIS_DB
+          valueFrom:
+            configMapKeyRef:
+              name: app-config
+              key: REDIS_DB
+        - name: WORKER_CONCURRENCY
+          valueFrom:
+            configMapKeyRef:
+              name: app-config
+              key: WORKER_CONCURRENCY
+        - name: WORKER_MAX_ATTEMPTS
+          valueFrom:
+            configMapKeyRef:
+              name: app-config
+              key: WORKER_MAX_ATTEMPTS
+        
+        # From Secrets
+        - name: MONGO_URI
+          valueFrom:
+            secretKeyRef:
+              name: app-secrets
+              key: MONGO_URI
+        
+        # Direct values
+        - name: MONGO_HOST
+          value: "mongodb-service.ai-task-platform.svc.cluster.local"
+        - name: MONGO_PORT
+          value: "27017"
+        
+        # Volume Mounts
+        volumeMounts:
+        - name: logs
+          mountPath: /app/logs
+        - name: tmp
+          mountPath: /tmp
+        
+        # Resource Limits and Requests
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        
+        # Liveness Probe (check if process is running)
+        livenessProbe:
+          exec:
+            command:
+            - /bin/sh
+            - -c
+            - python -c "from pathlib import Path; raise SystemExit(0 if 'worker.py' in Path('/proc/1/cmdline').read_text() else 1)"
+          initialDelaySeconds: 30
+          periodSeconds: 15
+          timeoutSeconds: 5
+          failureThreshold: 3
+        
+        # Readiness Probe (check if ready to accept jobs)
+        readinessProbe:
+          exec:
+            command:
+            - /bin/sh
+            - -c
+            - |
+              python -c "from pathlib import Path; import redis, os; assert 'worker.py' in Path('/proc/1/cmdline').read_text(); redis.Redis(host=os.environ['REDIS_HOST'], port=int(os.environ['REDIS_PORT'])).ping()"
+          initialDelaySeconds: 15
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 2
+        
+        # Security Context
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: false
+          runAsNonRoot: true
+          runAsUser: 1000
+          capabilities:
+            drop:
+            - ALL
+      
+      # Volumes
+      volumes:
+      - name: logs
+        emptyDir: {}
+      - name: tmp
+        emptyDir: {}
+      
+      # Pod Scheduling
+      restartPolicy: Always
+      terminationGracePeriodSeconds: 30
+      dnsPolicy: ClusterFirst
+      
+      # Pod Disruption for graceful shutdown
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 50
+            podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                  - ai-task-platform
+                - key: component
+                  operator: In
+                  values:
+                  - worker
+              topologyKey: kubernetes.io/hostname

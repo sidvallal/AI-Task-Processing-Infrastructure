@@ -1,0 +1,125 @@
+---
+# MongoDB Deployment
+# Single instance deployment for task data persistence
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mongodb
+  namespace: ai-task-platform
+  labels:
+    app: ai-task-platform
+    component: mongodb
+    tier: database
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: ai-task-platform
+      component: mongodb
+  template:
+    metadata:
+      labels:
+        app: ai-task-platform
+        component: mongodb
+        tier: database
+      annotations:
+        description: "MongoDB database for task platform"
+    spec:
+      # Security Context for MongoDB user
+      securityContext:
+        fsGroup: 999
+      
+      containers:
+      - name: mongodb
+        image: mongo:7.0-alpine
+        imagePullPolicy: IfNotPresent
+        
+        # Container Ports
+        ports:
+        - name: mongodb
+          containerPort: 27017
+          protocol: TCP
+        
+        # Environment Variables
+        env:
+        - name: MONGO_INITDB_ROOT_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: app-secrets
+              key: MONGO_USER
+        - name: MONGO_INITDB_ROOT_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: app-secrets
+              key: MONGO_PASSWORD
+        - name: MONGO_INITDB_DATABASE
+          valueFrom:
+            configMapKeyRef:
+              name: app-config
+              key: MONGO_DB
+        
+        # Volume Mounts
+        volumeMounts:
+        - name: mongodb-storage
+          mountPath: /data/db
+        - name: mongodb-config
+          mountPath: /data/configdb
+        
+        # Resource Limits and Requests
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+          limits:
+            memory: "1Gi"
+            cpu: "1000m"
+        
+        # Liveness Probe
+        livenessProbe:
+          exec:
+            command:
+            - /bin/sh
+            - -c
+            - mongosh --eval "db.adminCommand('ping')" --quiet
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        
+        # Readiness Probe
+        readinessProbe:
+          exec:
+            command:
+            - /bin/sh
+            - -c
+            - mongosh --eval "db.adminCommand('ping')" --quiet
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 2
+        
+        # Security Context
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 999
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: false
+        
+        # Restart Policy
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+      
+      # Volumes
+      volumes:
+      - name: mongodb-storage
+        persistentVolumeClaim:
+          claimName: mongodb-pvc
+      - name: mongodb-config
+        emptyDir: {}
+      
+      # Pod Scheduling
+      restartPolicy: Always
+      terminationGracePeriodSeconds: 30
+      dnsPolicy: ClusterFirst

@@ -1,0 +1,27 @@
+---
+# Argo CD Application for the AI Task Processing Platform infrastructure repo.
+# Replace repoURL with your actual GitHub infrastructure repository URL before applying.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ai-task-platform
+  namespace: argocd
+  labels:
+    app.kubernetes.io/name: ai-task-platform
+    app.kubernetes.io/part-of: ai-task-platform
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/YOUR_GITHUB_ORG/ai-task-platform-infra.git
+    targetRevision: main
+    path: k8s
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: ai-task-platform
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ApplyOutOfSyncOnly=true

@@ -1,0 +1,25 @@
+---
+# Frontend Service
+# Exposes frontend web application
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-service
+  namespace: ai-task-platform
+  labels:
+    app: ai-task-platform
+    component: frontend
+    tier: web
+  annotations:
+    description: "Frontend web service"
+spec:
+  type: ClusterIP
+  selector:
+    app: ai-task-platform
+    component: frontend
+  ports:
+  - name: http
+    port: 5173
+    targetPort: 5173
+    protocol: TCP
+  sessionAffinity: None

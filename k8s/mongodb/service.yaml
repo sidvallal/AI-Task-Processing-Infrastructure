@@ -1,0 +1,29 @@
+---
+# MongoDB Service
+# Provides internal DNS for MongoDB deployment
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongodb-service
+  namespace: ai-task-platform
+  labels:
+    app: ai-task-platform
+    component: mongodb
+    tier: database
+  annotations:
+    description: "MongoDB internal service"
+spec:
+  type: ClusterIP
+  clusterIP: None  # Headless service for StatefulSet-like behavior
+  selector:
+    app: ai-task-platform
+    component: mongodb
+  ports:
+  - name: mongodb
+    port: 27017
+    targetPort: 27017
+    protocol: TCP
+  sessionAffinity: ClientIP
+  sessionAffinityConfig:
+    clientIP:
+      timeoutSeconds: 10800

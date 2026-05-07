@@ -1,0 +1,25 @@
+---
+# Backend Service
+# Exposes backend API internally and for ingress
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend-service
+  namespace: ai-task-platform
+  labels:
+    app: ai-task-platform
+    component: backend
+    tier: api
+  annotations:
+    description: "Backend API service"
+spec:
+  type: ClusterIP
+  selector:
+    app: ai-task-platform
+    component: backend
+  ports:
+  - name: http
+    port: 5000
+    targetPort: 5000
+    protocol: TCP
+  sessionAffinity: None

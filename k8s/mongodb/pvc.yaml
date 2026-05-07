@@ -1,0 +1,19 @@
+---
+# PersistentVolumeClaim for MongoDB data persistence
+# Ensure your cluster has storage provisioning configured
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mongodb-pvc
+  namespace: ai-task-platform
+  labels:
+    app: ai-task-platform
+    component: mongodb
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+  # Use default storage class or specify your own
+  # storageClassName: fast-ssd
